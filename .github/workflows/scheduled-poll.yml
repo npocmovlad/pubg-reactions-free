@@ -1,0 +1,26 @@
+name: Scheduled PUBG reactions
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/scheduled-poll.yml
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Verify without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    uses: ./.github/workflows/reactions.yml
+    with:
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    secrets:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
