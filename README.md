@@ -11,3 +11,5 @@ State is committed after each delivered post, and after partial runs. Concurrenc
 There is no shared transaction between Telegram and GitHub: a crash after Telegram accepts a message but before its checkpoint is pushed can still cause a repeat. Scheduled execution is not an uptime guarantee. Only one host should publish at a time.
 
 Scheduling is enabled for `@shooookills` with repository variable `BOT_ENABLED=true`; scheduled runs publish automatically. Manual runs default to dry-run mode, so uncheck that option only when testing real delivery. To verify: `python -m unittest test_reactions -v`.
+
+An independent hourly ChatGPT health check verifies recent production logs and, when polling has stalled, updates only `state/check-now.txt`. A main-branch push limited to that path starts another delivery cycle without relying on GitHub's cron dispatcher. This recovery check needs the owner's existing ChatGPT scheduled task and connected GitHub access. Healthy checks stay silent; unresolved recovery failures are reported. Keep the task and GitHub connection enabled for the hourly fallback.
