@@ -28,7 +28,8 @@ concurrency:
 
 jobs:
   poll:
-    if: github.repository == 'npocmovlad/pubg-reactions-free' && (vars.BOT_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == true))
+    # Railway is the only production publisher. GitHub remains a manual verifier.
+    if: github.repository == 'npocmovlad/pubg-reactions-free' && github.event_name == 'workflow_dispatch' && inputs.dry_run == true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -55,7 +56,7 @@ jobs:
       - name: Check sources and publish
         id: poll
         env:
-          DRY_RUN: ${{ inputs.dry_run == true }}
+          DRY_RUN: 'true'
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             python -u reaction_runner.py --dry-run
