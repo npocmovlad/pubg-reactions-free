@@ -10,8 +10,14 @@ on:
         description: Verify sources and Telegram without sending posts
         type: boolean
         default: true
-  schedule:
-    - cron: '3-58/5 * * * *'
+  workflow_call:
+    inputs:
+      dry_run:
+        type: boolean
+        default: false
+    secrets:
+      TELEGRAM_BOT_TOKEN:
+        required: true
 
 permissions:
   contents: write
@@ -49,7 +55,7 @@ jobs:
       - name: Check sources and publish
         id: poll
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             python -u reaction_runner.py --dry-run
