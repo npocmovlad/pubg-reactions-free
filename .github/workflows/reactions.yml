@@ -1,5 +1,9 @@
 name: PUBG reactions
 on:
+  push:
+    branches: [main]
+    paths:
+      - state/check-now.txt
   workflow_dispatch:
     inputs:
       dry_run:
