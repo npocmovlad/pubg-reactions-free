@@ -10,4 +10,4 @@ State is committed after each delivered post, and after partial runs. Concurrenc
 
 There is no shared transaction between Telegram and GitHub: a crash after Telegram accepts a message but before its checkpoint is pushed can still cause a repeat. Scheduled execution is not an uptime guarantee. Only one host should publish at a time.
 
-Enable scheduling with repository variable `BOT_ENABLED=true` after migration checks. Manual runs default to dry-run mode. To verify: `python -m unittest test_reactions -v`.
+Scheduling is enabled for `@shooookills` with repository variable `BOT_ENABLED=true`; scheduled runs publish automatically. Manual runs default to dry-run mode, so uncheck that option only when testing real delivery. To verify: `python -m unittest test_reactions -v`.
