@@ -1,15 +1,19 @@
 # PUBG reactions to Telegram
 
-Checks PUBG Clips and PUBG Report directly every five minutes using standard free Ubuntu GitHub Actions runners. GitHub may delay scheduled jobs. Source failures are visible as failed runs and retried by the next schedule; one unavailable source does not prevent delivery from the other.
+Production polls PUBG Clips and PUBG Report every two minutes in the existing Railway service. Each cycle runs in a fresh process, has a 100-second timeout, and cleans up its browser processes and temporary directory. A mounted persistent volume and an exclusive lock preserve delivery state across deployment and prevent overlapping publishers.
 
-Clips pagination is scanned in batches of 100. Only kills and deaths with recordings are published, with large clickable previews and watch buttons. The same event from both sources is deduplicated by opponent, event time and direction.
+Clips pagination is scanned in batches of 100. Kills and deaths with recordings use clickable previews and watch buttons. Cross-source records are deduplicated by opponent, event time and direction. Only the Railway worker publishes to @shooookills; the workflows here cannot send production posts. Their manual source-verification mode is dry-run only.
 
-`state/seen.json` contains only keyed HMAC-SHA256 fingerprints. It contains no message texts, player names, match history, URLs or API keys. The bot token is held in GitHub Actions Secrets and is used as the HMAC key. Rotating it requires reseeding these fingerprints first. Never commit a Telegram token, config.json, environment file or database.
+The public state file contains only version-3 HMAC-SHA256 fingerprints generated from public PUBG Clips and PUBG Report records. It contains no message text, player names, match history, URLs, API keys or private Railway database contents. The bot token stays in existing secret storage. A changed token requires a new validated fingerprint baseline.
 
-State is committed after each delivered post, and after partial runs. Concurrency prevents overlapping scheduled jobs. Missing or invalid state fails closed. Weekly activity checkpoints prevent inactivity-based schedule expiry. The initial baseline was built solely from the public PUBG Clips and PUBG Report profiles at migration time. No private Telegram/Railway database was imported. Existing source records form the baseline; newly discovered source records are delivered.
+An independent hourly ChatGPT operational task triggers the health job by updating state/check-now.txt. This job verifies a recent successful production cycle, including Telegram permissions and both source checks, and backs up only the worker's public fingerprints. It has no Telegram credential. Keep the existing ChatGPT task and GitHub connection enabled; GitHub native cron was not reliably dispatching in this account.
 
-There is no shared transaction between Telegram and GitHub: a crash after Telegram accepts a message but before its checkpoint is pushed can still cause a repeat. Scheduled execution is not an uptime guarantee. Only one host should publish at a time.
+Production health: https://pubg-kill-bot-production.up.railway.app/healthz
 
-Scheduling is enabled for `@shooookills` with repository variable `BOT_ENABLED=true`; scheduled runs publish automatically. Manual runs default to dry-run mode, so uncheck that option only when testing real delivery. To verify: `python -m unittest test_reactions -v`.
+The task may request a fresh deployment through the existing private source repository when the worker is stalled. It must respect deliberate pauses and never erase delivery history. Successful checks stay silent.
 
-An independent hourly ChatGPT health check verifies recent production logs and, when polling has stalled, updates only `state/check-now.txt`. A main-branch push limited to that path starts another delivery cycle without relying on GitHub's cron dispatcher. This recovery check needs the owner's existing ChatGPT scheduled task and connected GitHub access. Healthy checks stay silent; unresolved recovery failures are reported. Keep the task and GitHub connection enabled for the hourly fallback.
+Railway is restricted to zero-cost operation. The account is currently on Trial; the Free selection becomes available after Trial. The operational task is configured to choose only Free ($0) when available and redeploy if needed, never Hobby/Pro or a paid add-on. This future account transition is pending until Railway exposes that option.
+
+There is no shared transaction between Telegram and a filesystem: a crash immediately after Telegram accepts a message and before its checkpoint can still cause a repeat. Free hosting and external source availability are not uptime guarantees.
+
+Validation: python -m unittest test_reactions -v
