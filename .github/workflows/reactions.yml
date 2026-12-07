@@ -1,6 +1,13 @@
 name: PUBG reactions
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Verify sources and Telegram without sending posts
+        type: boolean
+        default: true
+  schedule:
+    - cron: '3-58/5 * * * *'
 
 permissions:
   contents: write
@@ -11,15 +18,12 @@ concurrency:
 
 jobs:
   poll:
-    if: github.repository == 'npocmovlad/pubg-reactions-free'
+    if: github.repository == 'npocmovlad/pubg-reactions-free' && (github.event_name == 'workflow_dispatch' || vars.BOT_ENABLED == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     env:
-      STATE_KEY: ${{ secrets.STATE_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHANNEL: '@shooookills'
-      PUBG_API_KEY: ${{ secrets.PUBG_API_KEY }}
-      PUBG_NAME: SHOOOOOOOO-
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,23 +33,32 @@ jobs:
           python-version: '3.13'
       - name: Install dependencies
         run: |
-          python -m pip install playwright==1.56.0 cryptography==50.0.0
+          python -m pip install playwright==1.56.0
           python -m playwright install --with-deps --only-shell chromium
-      - name: Restore verified history
-        id: restore
-        run: python state_store.py restore
-      - name: Check sources and publish
-        id: poll
-        run: python -u bot.py --once
-      - name: Persist history, including partial runs
-        if: always() && steps.restore.outcome == 'success'
+      - name: Verify deduplication and source behavior
+        run: python -m unittest test_reactions -v
+      - name: Configure state checkpoints
         run: |
-          python state_store.py save
-          python -c 'from pathlib import Path; import time; p=Path("state/activity.txt"); now=int(time.time()); previous=int(p.read_text()) if p.exists() else 0; p.write_text(str(now)) if now-previous>604800 else None'
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add state/history.enc state/activity.txt
+          python -c 'import dedup; print("Verified opaque fingerprints:", len(dedup.load("state/seen.json")))'
+      - name: Check sources and publish
+        id: poll
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python -u reaction_runner.py --dry-run
+          else
+            python -u reaction_runner.py --remote-state
+          fi
+      - name: Persist fingerprints after partial runs
+        if: always() && steps.poll.outcome != 'skipped'
+        run: |
+          python -c 'import dedup; dedup.load("state/seen.json")'
+          python -c 'from pathlib import Path; import time; p=Path("state/activity.txt"); now=int(time.time()); previous=int(p.read_text()) if p.exists() else 0; p.write_text(str(now)) if now-previous>604800 else None'
+          git add state/seen.json state/activity.txt
           if ! git diff --cached --quiet; then
-            git commit -m "Save encrypted delivery history [skip ci]"
+            git commit -m "Save opaque reaction fingerprints [skip ci]"
             git push origin HEAD:main
           fi

@@ -1,7 +1,13 @@
 # PUBG reactions to Telegram
 
-Scheduled checks every five minutes on standard GitHub Actions Ubuntu runners. GitHub may delay scheduled jobs. Only confirmed recordings are posted; ordinary kills without recordings wait in the database.
+Checks PUBG Clips and PUBG Report directly every five minutes using standard free Ubuntu GitHub Actions runners. GitHub may delay scheduled jobs. Source failures are visible as failed runs and retried by the next schedule; one unavailable source does not prevent delivery from the other.
 
-Secrets: TELEGRAM_BOT_TOKEN, PUBG_API_KEY, STATE_KEY. Delivery history is encrypted with an independent Fernet key and committed after every changed run, including partial failures. Missing or invalid history prevents a fresh start. Runs are serialized. No pull request executes the delivery job. Weekly activity checkpoints keep the repository active.
+Clips pagination is scanned in batches of 100. Only kills and deaths with recordings are published, with large clickable previews and watch buttons. The same event from both sources is deduplicated by opponent, event time and direction.
 
-Telegram and GitHub cannot share a transaction: a crash between sending a message and saving its ID can still cause a repeat. Keep the encrypted history and STATE_KEY for recovery.
+`state/seen.json` contains only keyed HMAC-SHA256 fingerprints. It contains no message texts, player names, match history, URLs or API keys. The bot token is held in GitHub Actions Secrets and is used as the HMAC key. Rotating it requires reseeding these fingerprints first. Never commit a Telegram token, config.json, environment file or database.
+
+State is committed after each delivered post, and after partial runs. Concurrency prevents overlapping scheduled jobs. Missing or invalid state fails closed. Weekly activity checkpoints prevent inactivity-based schedule expiry. The initial baseline was built solely from the public PUBG Clips and PUBG Report profiles at migration time. No private Telegram/Railway database was imported. Existing source records form the baseline; newly discovered source records are delivered.
+
+There is no shared transaction between Telegram and GitHub: a crash after Telegram accepts a message but before its checkpoint is pushed can still cause a repeat. Scheduled execution is not an uptime guarantee. Only one host should publish at a time.
+
+Enable scheduling with repository variable `BOT_ENABLED=true` after migration checks. Manual runs default to dry-run mode. To verify: `python -m unittest test_reactions -v`.

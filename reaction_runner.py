@@ -86,12 +86,6 @@ def main():
     key = os.environ.get("DEDUP_KEY", token)
     seen = dedup.load(STATE)
     events, failures = collect()
-    if args.dry_run:
-        unseen = [r for r in events if not hashes(r, key) & seen]
-        print(f"Would publish {len(unseen)} source records; seen fingerprints: {len(seen)}")
-        for r in unseen:
-            print(r.time.isoformat(), "death" if r.death else "kill", r.opponent)
-        return 1 if failures else 0
     config = {"telegram_token": token, "channel": os.environ.get("TELEGRAM_CHANNEL", "@shooookills")}
     me = telegram(config, "getMe")
     channel = telegram(config, "getChat", chat_id=config["channel"])
@@ -99,6 +93,13 @@ def main():
     if channel.get("type") != "channel" or member.get("status") != "administrator" or not member.get("can_post_messages"):
         raise RuntimeError("Bot cannot publish in the configured channel")
     config["channel"] = channel["id"]
+    print("Telegram channel and posting permissions verified", flush=True)
+    if args.dry_run:
+        unseen = [r for r in events if not hashes(r, key) & seen]
+        print(f"Would publish {len(unseen)} source records; seen fingerprints: {len(seen)}")
+        for r in unseen:
+            print(r.time.isoformat(), "death" if r.death else "kill", r.opponent)
+        return 1 if failures else 0
     sent, skipped = deliver(events, seen, key, config, lambda values: persist(values, args.remote_state))
     print(f"Completed: {sent} published; {skipped} already delivered source records", flush=True)
     return 1 if failures else 0
