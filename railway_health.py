@@ -15,8 +15,8 @@ STATE = Path("state/seen.json")
 def get_json(path):
     request = urllib.request.Request(ORIGIN + path, headers={"Cache-Control": "no-cache", "User-Agent": "PUBG-reactions-health/1"})
     with urllib.request.urlopen(request, timeout=20) as response:
-        data = response.read(131073)
-        if len(data) > 131072:
+        data = response.read(10485761)
+        if len(data) > 10485760:
             raise ValueError("Unexpected response size")
         return json.loads(data)
 
